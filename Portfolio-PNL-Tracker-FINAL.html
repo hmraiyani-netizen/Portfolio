@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Portfolio Ledger — Multi-Demat P&L & Balance Sheet</title>
+<style>
+  :root{
+    --bg:#EEF1F5; --surface:#FFFFFF; --ink:#0E2136; --ink-2:#3A5068;
+    --muted:#6B7C90; --line:#DEE4EC; --line-2:#EAEEF3;
+    --accent:#0B6E9C; --accent-ink:#08506F; --accent-soft:#E4F0F6;
+    --gain:#0E7A45; --gain-soft:#E6F4EC; --loss:#B22A2A; --loss-soft:#FBEAEA;
+    --amber:#B26A00; --amber-soft:#FBF0DD;
+    --shadow:0 1px 2px rgba(14,33,54,.06), 0 6px 24px rgba(14,33,54,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);
+    font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"lnum" 1;}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 20px 64px;}
+
+  header.app{background:linear-gradient(180deg,#0E2136,#122C46);color:#fff;border-bottom:3px solid var(--accent);}
+  .head-inner{max-width:1200px;margin:0 auto;padding:18px 20px 0;}
+  .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .brand h1{font-size:19px;letter-spacing:-.2px;margin:0;font-weight:650}
+  .brand .tag{font-size:11.5px;color:#9DB4CC;letter-spacing:.06em;text-transform:uppercase}
+  .summary{display:grid;grid-template-columns:repeat(4,1fr);margin-top:16px;border-top:1px solid rgba(255,255,255,.12);}
+  .kpi{padding:14px 16px 16px;border-right:1px solid rgba(255,255,255,.10)}
+  .kpi:last-child{border-right:none}
+  .kpi .lab{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#93AAC4}
+  .kpi .val{font-size:20px;font-weight:650;margin-top:5px;letter-spacing:-.3px}
+  .kpi .sub{font-size:11px;color:#7E97B2;margin-top:2px}
+  .val.up{color:#5FE39B}.val.down{color:#FF8E8E}
+
+  nav.tabs{max-width:1200px;margin:0 auto;padding:0 20px;display:flex;gap:2px;flex-wrap:wrap}
+  nav.tabs button{appearance:none;border:none;background:transparent;color:#B9C9DA;cursor:pointer;
+    padding:12px 15px;font-size:13px;font-weight:550;font-family:inherit;border-bottom:2.5px solid transparent;transition:.12s;}
+  nav.tabs button:hover{color:#fff}
+  nav.tabs button.active{color:#fff;border-bottom-color:var(--accent)}
+
+  main{margin-top:22px}
+  .panel{display:none}.panel.active{display:block}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden}
+  .card > h2{font-size:14px;margin:0;padding:15px 18px;border-bottom:1px solid var(--line-2);
+    letter-spacing:-.1px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .card > h2 .hint{font-size:11.5px;font-weight:450;color:var(--muted)}
+  .card .body{padding:18px}
+
+  .grid{display:grid;gap:14px}
+  .cols-3{grid-template-columns:repeat(3,1fr)}
+  label.f{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--ink-2);font-weight:550}
+  input,select{font-family:inherit;font-size:14px;color:var(--ink);background:#fff;border:1px solid var(--line);
+    border-radius:8px;padding:9px 11px;width:100%;}
+  input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  input[readonly]{background:#F4F7FA;color:var(--ink-2);font-weight:600}
+  .row-actions{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+  button.primary{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px 18px;
+    font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:.12s;}
+  button.primary:hover{background:var(--accent-ink)}
+  button.ghost{background:#fff;color:var(--ink-2);border:1px solid var(--line);border-radius:8px;
+    padding:9px 15px;font-family:inherit;font-size:13px;font-weight:550;cursor:pointer;}
+  button.ghost:hover{border-color:var(--muted)}
+  .hint-inline{font-size:12px;color:var(--muted)}
+  .warn{color:var(--loss);font-size:12.5px;font-weight:550}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line-2);white-space:nowrap}
+  th{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600;background:#FAFBFD}
+  td.n,th.n{text-align:right}
+  tbody tr:hover{background:#FAFBFD}
+  tfoot td{font-weight:650;border-top:2px solid var(--line);background:#FAFBFD}
+  .tbl-scroll{overflow-x:auto}
+  .up{color:var(--gain)}.down{color:var(--loss)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+  .pill.demat{background:var(--accent-soft);color:var(--accent-ink)}
+  .pill.buy{background:var(--gain-soft);color:var(--gain)}
+  .pill.sale{background:var(--loss-soft);color:var(--loss)}
+  .st{display:inline-block;padding:2px 9px;border-radius:20px;font-size:10.5px;font-weight:700;letter-spacing:.03em}
+  .st.open{background:var(--accent-soft);color:var(--accent-ink)}
+  .st.part{background:var(--amber-soft);color:var(--amber)}
+  .st.closed{background:#EDEFF2;color:var(--muted)}
+  .act{display:inline-flex;gap:6px}
+  .btn-sm{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 11px;font-size:12px;
+    font-weight:600;font-family:inherit;cursor:pointer;color:var(--ink-2)}
+  .btn-sm:hover{border-color:var(--muted)}
+  .btn-sm.sell{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn-sm.sell:hover{background:var(--accent-ink)}
+  .btn-sm.sell:disabled{background:#EDEFF2;color:#A9B4C0;border-color:var(--line);cursor:not-allowed}
+  .btn-sm.del{color:var(--loss)}
+  .price-in{width:110px;text-align:right;padding:5px 8px;font-size:12.5px}
+  .empty{padding:34px;text-align:center;color:var(--muted);font-size:13px}
+  .subhead{font-size:12px;font-weight:650;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;padding:12px;background:#F1F5F9}
+  .demline{font-size:11px;color:var(--muted);font-weight:400}
+
+  .bs{display:grid;grid-template-columns:1fr 1fr}
+  .bs .side-h{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:12px 18px;background:#0E2136;color:#fff}
+  .bs .left{border-right:1px solid var(--line)}
+  .balanced{display:flex;align-items:center;gap:8px;padding:12px 18px;font-size:13px;font-weight:600;border-top:2px solid var(--line)}
+  .balanced.ok{color:var(--gain);background:var(--gain-soft)}
+  .balanced.no{color:var(--loss);background:var(--loss-soft)}
+  .note{font-size:12px;color:var(--muted);padding:12px 18px;border-top:1px solid var(--line-2);background:#FAFBFD;line-height:1.55}
+
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;
+    padding:11px 20px;border-radius:10px;font-size:13px;font-weight:550;box-shadow:var(--shadow);opacity:0;
+    transition:.25s;pointer-events:none;z-index:200}
+  .toast.show{opacity:1}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:#F1F5F9;border:1px solid var(--line);
+    border-radius:20px;padding:5px 6px 5px 12px;font-size:12.5px;font-weight:550;margin:4px 6px 0 0}
+  .chip button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:0 3px}
+  .chip button:hover{color:var(--loss)}
+  .masters-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px}
+  .filterbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line-2);background:#FAFBFD}
+  .filterbar select,.filterbar input{width:auto;min-width:130px}
+
+  .overlay{position:fixed;inset:0;background:rgba(14,33,54,.45);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:40px 16px;overflow:auto}
+  .overlay.show{display:flex}
+  .modal{background:#fff;border-radius:14px;width:100%;max-width:540px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}
+  .modal .mh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line-2)}
+  .modal .mh h3{margin:0;font-size:15px}
+  .modal .mh button{background:none;border:none;font-size:22px;line-height:1;cursor:pointer;color:var(--muted)}
+  .modal .mb{padding:20px}
+  .modal .mf{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line-2);background:#FAFBFD}
+  .lotcard{background:var(--accent-soft);border:1px solid #CFE3EE;border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px}
+  .lotcard .row{display:flex;justify-content:space-between;padding:2px 0}
+  .calcline{font-size:13px;font-weight:600;padding:10px 12px;border-radius:8px;background:#F4F7FA;margin-top:6px}
+
+  @media(max-width:820px){
+    .summary{grid-template-columns:repeat(2,1fr)}
+    .cols-3{grid-template-columns:1fr} .bs{grid-template-columns:1fr}
+    .bs .left{border-right:none;border-bottom:1px solid var(--line)} .masters-grid{grid-template-columns:1fr}
+  }
+</style>
+
+<header class="app">
+  <div class="head-inner">
+    <div class="brand"><h1>Portfolio Ledger</h1>
+      <span class="tag">Multi-Demat · Investor Capital · P&amp;L · Balance Sheet</span></div>
+    <div class="summary num">
+      <div class="kpi"><div class="lab">Investment (holding, at cost)</div><div class="val" id="kInvest">₹0</div><div class="sub" id="kInvestSub">0 scripts</div></div>
+      <div class="kpi"><div class="lab">Current Value</div><div class="val" id="kValue">₹0</div><div class="sub">mark-to-market</div></div>
+      <div class="kpi"><div class="lab">Unrealised P&amp;L</div><div class="val" id="kUnreal">₹0</div><div class="sub" id="kUnrealSub">on unsold shares</div></div>
+      <div class="kpi"><div class="lab">Realised P&amp;L (net)</div><div class="val" id="kReal">₹0</div><div class="sub">after commission</div></div>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="dash" class="active">Dashboard</button>
+    <button data-tab="buys">Buy Entries &amp; Sell</button>
+    <button data-tab="hold">Holdings</button>
+    <button data-tab="pnl">P&amp;L Report</button>
+    <button data-tab="inv">Investors</button>
+    <button data-tab="bs">Balance Sheet</button>
+    <button data-tab="sales">Sales Log</button>
+    <button data-tab="masters">Masters</button>
+  </nav>
+</header>
+
+<div class="wrap"><main>
+
+  <!-- DASHBOARD -->
+  <section class="panel active" id="p-dash">
+    <div class="card"><h2>Script-wise Holdings Snapshot <span class="hint">avg buy price &amp; unrealised P&amp;L</span></h2>
+      <div class="tbl-scroll" id="dashHold"></div></div>
+    <div class="card"><h2>Investor Capital Overview</h2><div class="tbl-scroll" id="dashInv"></div></div>
+  </section>
+
+  <!-- BUY ENTRIES & SELL -->
+  <section class="panel" id="p-buys">
+    <div class="card"><h2>New Purchase Entry</h2>
+      <div class="body">
+        <div class="grid cols-3">
+          <label class="f">Date<input type="date" id="b_date" lang="en-GB"></label>
+          <label class="f">Demat Account<select id="b_demat"></select></label>
+          <label class="f">Investor (funding this buy)<select id="b_investor"></select></label>
+          <label class="f">Script Name<select id="b_script"></select></label>
+          <label class="f">Quantity<input id="b_qty" type="number" min="0" step="any" placeholder="0"></label>
+          <label class="f">Buy Avg Price (₹/share)<input id="b_avg" type="number" min="0" step="any" placeholder="0.00"></label>
+          <label class="f">Total Purchase (₹)<input id="b_total" readonly class="num"></label>
+        </div>
+        <div class="row-actions"><button class="primary" id="b_save">Add Purchase</button>
+          <span class="hint-inline">Scripts come from Masters. Total = Qty × Buy Avg, auto-calculated.</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Buy Entries <span class="hint">use <b>Sell</b> on any row for full or partial sale · <b>Edit</b> to correct a lot</span></h2>
+      <div class="filterbar">
+        <select id="f_demat"><option value="">All demat accounts</option></select>
+        <select id="f_status"><option value="">All status</option><option value="open">Open</option>
+          <option value="part">Partly sold</option><option value="closed">Sold out</option></select>
+        <input id="f_search" placeholder="Search script…" style="min-width:150px">
+      </div>
+      <div class="tbl-scroll" id="buyTable"></div>
+    </div>
+  </section>
+
+  <!-- HOLDINGS -->
+  <section class="panel" id="p-hold">
+    <div class="card"><h2>Script-wise Holdings &amp; Unrealised P&amp;L <span class="hint">one current price per script values all its shares</span></h2>
+      <div class="tbl-scroll" id="holdTable"></div>
+      <div class="note">Enter the <b>Current Market Price</b> once per script — it is saved automatically and applied across all demat
+        accounts holding that script. It affects only unrealised (mark-to-market) P&amp;L, not realised profit or balance-sheet cost.</div>
+    </div>
+  </section>
+
+  <!-- P&L -->
+  <section class="panel" id="p-pnl">
+    <div class="card"><h2>Realised P&amp;L Summary <span class="hint">script-wise profit breakdown</span></h2><div class="tbl-scroll" id="pnlSummary"></div></div>
+    <div class="card"><h2>Realised Profit &amp; Loss — Statement
+      <span class="hint"><button class="ghost" id="pnlCsv">Export CSV</button></span></h2>
+      <div class="filterbar">
+        <select id="f_pnl_script"><option value="">All scripts</option></select>
+        <input id="f_pnl_search" placeholder="Search investor/demat…" style="min-width:150px">
+      </div>
+      <div class="tbl-scroll" id="pnlTable"></div></div>
+  </section>
+
+  <!-- INVESTORS -->
+  <section class="panel" id="p-inv">
+    <div class="card"><h2>Investor-wise Summary
+      <span class="hint">Net Capital = Introduced − Withdrawn + Realised P&amp;L = current holdings at cost</span></h2>
+      <div class="tbl-scroll" id="invSummary"></div></div>
+    <div class="card"><h2>Investor Account Ledger <span class="hint">every addition (buy) &amp; reduction (sale) with running balance</span></h2>
+      <div class="filterbar"><select id="ledgerInv"></select></div>
+      <div class="tbl-scroll" id="invLedger"></div></div>
+  </section>
+
+  <!-- BALANCE SHEET -->
+  <section class="panel" id="p-bs">
+    <div class="card"><h2>Balance Sheet <span class="hint" id="bsAsOf"></span></h2>
+      <div class="bs">
+        <div class="left"><div class="side-h">Liabilities &amp; Capital</div><div class="tbl-scroll" id="bsLiab"></div></div>
+        <div class="right"><div class="side-h">Assets</div><div class="tbl-scroll" id="bsAsset"></div></div>
+      </div>
+      <div id="bsBalanced"></div>
+      <div class="note"><b>Model:</b> All money flows through investor accounts — there is no separate business cash. The
+        capital side is split in two: <b>(A) Net Cash Deployed</b> = money each investor put in (buys) minus proceeds taken
+        out (sales, net of commission); and <b>(B) Investor-wise Realised P&amp;L</b> = the net profit each investor has booked.
+        A + B for each investor equals their share of holdings still owned (at cost), so <b>Total Capital (A + B) = Total
+        Holdings at cost</b> and the sheet balances. Unrealised gains are shown as a <b>memo</b> and are not booked.</div>
+      <div class="tbl-scroll" id="bsMemo"></div>
+    </div>
+  </section>
+
+  <!-- SALES LOG -->
+  <section class="panel" id="p-sales">
+    <div class="card"><h2>Sales Log <span class="hint">every sale, linked to its buy lot &amp; receiving investor</span></h2>
+      <div class="filterbar">
+        <select id="f_sales_script"><option value="">All scripts</option></select>
+        <select id="f_sales_demat"><option value="">All demat accounts</option></select>
+        <input id="f_sales_search" placeholder="Search investor…" style="min-width:150px">
+      </div>
+      <div class="tbl-scroll" id="salesTable"></div></div>
+  </section>
+
+  <!-- MASTERS -->
+  <section class="panel" id="p-masters">
+    <div class="card"><h2>Masters <span class="hint">demat accounts, investors &amp; scripts</span></h2>
+      <div class="body"><div class="masters-grid">
+        <div><label class="f">Add Demat Account
+          <div style="display:flex;gap:8px"><input id="m_demat" placeholder="e.g. Zerodha - Manoj"><button class="primary" id="m_demat_add">Add</button></div></label>
+          <div id="m_demat_list" style="margin-top:10px"></div></div>
+        <div><label class="f">Add Investor
+          <div style="display:flex;gap:8px"><input id="m_inv" placeholder="e.g. Manoj Koshiya"><button class="primary" id="m_inv_add">Add</button></div></label>
+          <div id="m_inv_list" style="margin-top:10px"></div></div>
+        <div><label class="f">Add Script
+          <div style="display:flex;gap:8px"><input id="m_scr" placeholder="e.g. RELIANCE" style="text-transform:uppercase"><button class="primary" id="m_scr_add">Add</button></div></label>
+          <div id="m_scr_list" style="margin-top:10px"></div></div>
+      </div></div></div>
+    <div class="card"><h2>Data</h2>
+      <div class="body"><div class="row-actions" style="margin-top:0">
+        <button class="ghost" id="d_export">Backup (download JSON)</button>
+        <label class="ghost" style="cursor:pointer">Restore backup<input type="file" id="d_import" accept="application/json" style="display:none"></label>
+        <button class="ghost" id="d_seed">Load sample data</button>
+        <button class="ghost" id="d_clear" style="color:var(--loss);border-color:var(--loss-soft)">Erase all data</button>
+      </div>
+      <div class="note" style="border:none;padding:12px 0 0;background:none">Your data is stored privately in your own Claude
+        session and is not shared with anyone. Use <b>Backup</b> regularly to keep an offline copy.</div>
+      </div></div>
+  </section>
+</main></div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="mh"><h3 id="modalTitle"></h3><button id="modalX">×</button></div>
+    <div class="mb" id="modalBody"></div>
+    <div class="mf"><button class="ghost" id="modalCancel">Cancel</button><button class="primary" id="modalSave">Save</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY='portfolio_ledger_v1';
+let S={buys:[],sells:[],demats:[],investors:[],scripts:[],prices:{}};
+
+async function load(){
+  try{const r=await window.storage.get(KEY); if(r&&r.value){S=Object.assign(S,JSON.parse(r.value));}}catch(e){}
+  if(!S.scripts)S.scripts=[];
+  // migrate prices to script-only keys
+  const np={}; for(const k in S.prices){const parts=k.split('\u2016'); const sc=parts.length>1?parts[1]:parts[0]; if(sc)np[sc]=S.prices[k];} S.prices=np;
+  // ensure all used scripts exist in master
+  S.buys.forEach(b=>{if(b.script&&!S.scripts.includes(b.script))S.scripts.push(b.script);});
+  normalizeLegacySells();
+  renderAll();
+}
+async function save(){try{await window.storage.set(KEY,JSON.stringify(S));}catch(e){toast('Save failed — use Backup');}}
+const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n;};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const inr0=new Intl.NumberFormat('en-IN',{maximumFractionDigits:0});
+const inr2=new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const qtyF=new Intl.NumberFormat('en-IN',{maximumFractionDigits:4});
+const money=v=>'₹'+inr2.format(v);
+const money0=v=>'₹'+inr0.format(v);
+const signed=v=>(v>=0?'+':'−')+'₹'+inr2.format(Math.abs(v));
+const cls=v=>v>0?'up':v<0?'down':'';
+function fmtDate(iso){ if(!iso) return ''; const p=String(iso).split('-'); if(p.length!==3) return iso;
+  const [y,m,d]=p; return d+'/'+m+'/'+y; }
+
+function normalizeLegacySells(){
+  const legacy=S.sells.filter(s=>!s.buyId&&s.demat&&s.script);
+  if(!legacy.length)return;
+  const kept=S.sells.filter(s=>s.buyId);
+  const rem={}; S.buys.forEach(b=>rem[b.id]=num(b.qty));
+  kept.forEach(s=>{if(rem[s.buyId]!=null)rem[s.buyId]-=num(s.qty);});
+  legacy.sort((a,b)=>(a.date||'')<(b.date||'')?-1:1);
+  legacy.forEach(s=>{let need=num(s.qty),comm=num(s.commission||0);
+    const lots=S.buys.filter(b=>b.demat===s.demat&&b.script===s.script&&rem[b.id]>1e-9).sort((a,b)=>(a.date||'')<(b.date||'')?-1:1);
+    for(const lot of lots){if(need<=1e-9)break; const take=Math.min(need,rem[lot.id]);
+      kept.push({id:uid(),buyId:lot.id,date:s.date,qty:take,price:num(s.price),commission:comm,investor:s.investor||lot.investor});
+      comm=0; rem[lot.id]-=take; need-=take;}});
+  S.sells=kept; save();
+}
+
+/* ---------------- Engine (investor-capital model) ---------------- */
+function compute(){
+  const byId={};
+  const lots=S.buys.map(b=>{const l={id:b.id,date:b.date,demat:b.demat,investor:b.investor||'Unspecified',
+    script:b.script,qty:num(b.qty),avg:num(b.avg),sold:0}; byId[b.id]=l; return l;});
+  const inv={}; const A=k=>{if(!inv[k])inv[k]={introduced:0,withdrawn:0,realised:0,holdCost:0,holdMkt:0}; return inv[k];};
+  const ledger={}; const LE=(k,e)=>{(ledger[k]=ledger[k]||[]).push(e);};
+  S.buys.forEach(b=>{const k=b.investor||'Unspecified'; A(k).introduced+=num(b.qty)*num(b.avg);
+    LE(k,{date:b.date,type:'Buy',script:b.script,demat:b.demat,qty:num(b.qty),rate:num(b.avg),amount:num(b.qty)*num(b.avg)});});
+
+  const realized=[]; let gross=0,net=0,comm=0,proceeds=0,netProc=0;
+  S.sells.slice().sort((a,b)=>(a.date||'')<(b.date||'')?-1:1).forEach(s=>{
+    const lot=byId[s.buyId]; if(!lot)return;
+    const q=num(s.qty); lot.sold+=q;
+    const saleInv=s.investor||lot.investor, p=num(s.price), c=num(s.commission);
+    const gp=p*q, basis=lot.avg*q, npNet=gp-c, g=gp-basis, npl=npNet-basis;
+    realized.push({id:s.id,buyId:s.buyId,date:s.date,demat:lot.demat,script:lot.script,investor:saleInv,
+      qty:q,avgCost:lot.avg,price:p,total:gp,netProceeds:npNet,basis,gross:g,commission:c,net:npl});
+    gross+=g; net+=npl; comm+=c; proceeds+=gp; netProc+=npNet;
+    const a=A(saleInv); a.withdrawn+=npNet; a.realised+=npl;
+    LE(saleInv,{date:s.date,type:'Sale',script:lot.script,demat:lot.demat,qty:q,rate:p,amount:-npNet});
+  });
+
+  lots.forEach(l=>{l.remaining=l.qty-l.sold; if(l.remaining<1e-9)l.remaining=0; l.remCost=l.remaining*l.avg;
+    l.status=l.sold<1e-9?'open':(l.remaining<1e-9?'closed':'part');});
+  const openLots=lots.filter(l=>l.remaining>1e-9);
+
+  const hmap={};
+  openLots.forEach(l=>{if(!hmap[l.script])hmap[l.script]={script:l.script,qty:0,cost:0,demats:new Set(),byDemat:{}};
+    const H=hmap[l.script]; H.qty+=l.remaining; H.cost+=l.remCost; H.demats.add(l.demat);
+    if(!H.byDemat[l.demat])H.byDemat[l.demat]={demat:l.demat,qty:0,cost:0};
+    H.byDemat[l.demat].qty+=l.remaining; H.byDemat[l.demat].cost+=l.remCost;
+    const pr=S.prices[l.script]; const a=A(l.investor); a.holdCost+=l.remCost;
+    a.holdMkt+=(pr!==undefined&&pr!=='')?num(pr)*l.remaining:l.remCost;});
+  const holdings=Object.values(hmap).map(h=>{h.avg=h.cost/h.qty;
+    const pr=S.prices[h.script]; const hasP=pr!==undefined&&pr!=='';
+    h.price=hasP?num(pr):null; h.mkt=hasP?h.price*h.qty:null; h.unreal=hasP?h.mkt-h.cost:null;
+    h.dematList=[...h.demats].sort();
+    h.dematRows=Object.values(h.byDemat).map(d=>{d.avg=d.cost/d.qty; return d;}).sort((a,b)=>a.demat<b.demat?-1:1);
+    return h;}).sort((a,b)=>a.script<b.script?-1:1);
+
+  Object.keys(inv).forEach(k=>{const a=inv[k]; a.netCash=a.introduced-a.withdrawn;
+    a.netCapital=a.introduced-a.withdrawn+a.realised; a.unreal=a.holdMkt-a.holdCost;});
+  const totalBuyCost=Object.values(inv).reduce((s,a)=>s+a.introduced,0);
+  const investCost=holdings.reduce((a,h)=>a+h.cost,0);
+  const totUnreal=holdings.reduce((a,h)=>a+(h.unreal||0),0);
+  const curValue=holdings.reduce((a,h)=>a+(h.mkt!=null?h.mkt:h.cost),0);
+  const netCapitalTot=Object.values(inv).reduce((s,a)=>s+a.netCapital,0);
+  return {lots,openLots,holdings,realized,inv,ledger,totalBuyCost,investCost,
+    grossReal:gross,netReal:net,commTotal:comm,proceeds,netProceeds:netProc,totUnreal,curValue,netCapitalTot};
+}
+
+/* ---------------- Renderers ---------------- */
+function optionList(el,arr,ph,val){el.innerHTML='<option value="">'+(ph||'Select')+'</option>'+
+  arr.map(x=>`<option${val===x?' selected':''}>${esc(x)}</option>`).join('');}
+function set(id,v){document.getElementById(id).textContent=v;}
+
+function renderSummary(C){
+  set('kInvest',money0(C.investCost)); set('kInvestSub',C.holdings.length+' script'+(C.holdings.length!==1?'s':'')+' held');
+  set('kValue',money0(C.curValue));
+  const kU=document.getElementById('kUnreal'); kU.textContent=(C.totUnreal>=0?'+':'−')+'₹'+inr0.format(Math.abs(C.totUnreal));
+  kU.className='val '+(C.totUnreal>0?'up':C.totUnreal<0?'down':'');
+  set('kUnrealSub',C.investCost>0?((C.totUnreal/C.investCost*100).toFixed(1)+'% on cost'):'—');
+  const kR=document.getElementById('kReal'); kR.textContent=(C.netReal>=0?'+':'−')+'₹'+inr0.format(Math.abs(C.netReal));
+  kR.className='val '+(C.netReal>0?'up':C.netReal<0?'down':'');
+}
+
+function renderDash(C){
+  const host=document.getElementById('dashHold');
+  if(!C.holdings.length)host.innerHTML='<div class="empty">No holdings yet. Add a purchase to begin.</div>';
+  else host.innerHTML=`<table><thead><tr><th>Script</th><th class="n">Qty</th><th class="n">Avg Buy</th><th class="n">Cost</th>
+    <th class="n">Cur. Price</th><th class="n">Cur. Value</th><th class="n">Unrealised P&L</th></tr></thead><tbody>${
+    C.holdings.map(h=>`<tr><td><b>${esc(h.script)}</b> <span class="demline">· ${h.dematList.map(esc).join(', ')}</span></td>
+      <td class="n num">${qtyF.format(h.qty)}</td><td class="n num">${money(h.avg)}</td><td class="n num">${money0(h.cost)}</td>
+      <td class="n num">${h.price!=null?money(h.price):'<span class="hint-inline">set price</span>'}</td>
+      <td class="n num">${h.mkt!=null?money0(h.mkt):'—'}</td>
+      <td class="n num ${h.unreal==null?'':cls(h.unreal)}">${h.unreal!=null?signed(h.unreal):'—'}</td></tr>`).join('')}</tbody></table>`;
+  const iv=document.getElementById('dashInv'); const keys=Object.keys(C.inv);
+  if(!keys.length)iv.innerHTML='<div class="empty">No investor activity yet.</div>';
+  else iv.innerHTML=`<table><thead><tr><th>Investor</th><th class="n">Introduced</th><th class="n">Withdrawn</th>
+    <th class="n">Net Cash Deployed</th><th class="n">Realised P&L</th><th class="n">Net Capital (holdings@cost)</th></tr></thead><tbody>${
+    keys.map(k=>{const a=C.inv[k]; return `<tr><td>${esc(k)}</td><td class="n num">${money(a.introduced)}</td>
+      <td class="n num">${money(a.withdrawn)}</td><td class="n num">${money(a.netCash)}</td>
+      <td class="n num ${cls(a.realised)}">${signed(a.realised)}</td>
+      <td class="n num"><b>${money(a.netCapital)}</b></td></tr>`;}).join('')}</tbody>
+    <tfoot><tr><td>Total</td><td class="n num">${money(C.totalBuyCost)}</td>
+      <td class="n num">${money(C.netProceeds)}</td><td class="n num">${money(C.totalBuyCost-C.netProceeds)}</td>
+      <td class="n num ${cls(C.netReal)}">${signed(C.netReal)}</td>
+      <td class="n num">${money(C.netCapitalTot)}</td></tr></tfoot></table>`;
+}
+
+function renderBuyList(C){
+  const fd=document.getElementById('f_demat').value, fs=document.getElementById('f_status').value,
+    fq=document.getElementById('f_search').value.trim().toUpperCase();
+  let lots=C.lots.slice().sort((a,b)=>(a.date||'')<(b.date||'')?1:-1);
+  if(fd)lots=lots.filter(l=>l.demat===fd); if(fs)lots=lots.filter(l=>l.status===fs); if(fq)lots=lots.filter(l=>l.script.includes(fq));
+  const host=document.getElementById('buyTable');
+  if(!lots.length){host.innerHTML='<div class="empty">No matching buy entries.</div>';return;}
+  const stLab={open:'<span class="st open">Open</span>',part:'<span class="st part">Partly sold</span>',closed:'<span class="st closed">Sold out</span>'};
+  host.innerHTML=`<table><thead><tr><th>Date</th><th>Demat</th><th>Investor</th><th>Script</th><th class="n">Buy Qty</th>
+    <th class="n">Buy Avg</th><th class="n">Total Cost</th><th class="n">Sold</th><th class="n">Remaining</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>${lots.map(l=>`<tr><td>${fmtDate(l.date)}</td><td><span class="pill demat">${esc(l.demat)}</span></td><td>${esc(l.investor)}</td>
+    <td><b>${esc(l.script)}</b></td><td class="n num">${qtyF.format(l.qty)}</td><td class="n num">${money(l.avg)}</td>
+    <td class="n num">${money0(l.qty*l.avg)}</td><td class="n num">${qtyF.format(l.sold)}</td><td class="n num"><b>${qtyF.format(l.remaining)}</b></td>
+    <td>${stLab[l.status]}</td><td><div class="act">
+      <button class="btn-sm sell" data-sell="${l.id}" ${l.remaining<1e-9?'disabled':''}>Sell</button>
+      <button class="btn-sm" data-editbuy="${l.id}">Edit</button>
+      <button class="btn-sm del" data-delbuy="${l.id}">Del</button></div></td></tr>`).join('')}</tbody></table>`;
+  host.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>openSellModal(b.dataset.sell));
+  host.querySelectorAll('[data-editbuy]').forEach(b=>b.onclick=()=>openEditBuyModal(b.dataset.editbuy));
+  host.querySelectorAll('[data-delbuy]').forEach(b=>b.onclick=()=>delBuy(b.dataset.delbuy));
+}
+
+function renderHoldings(C){
+  const host=document.getElementById('holdTable');
+  if(!C.holdings.length){host.innerHTML='<div class="empty">No open holdings.</div>';return;}
+  host.innerHTML=`<table><thead><tr><th>Script / Demat</th><th class="n">Qty</th><th class="n">Avg Buy Price</th>
+    <th class="n">Cost Value</th><th class="n">Current Price</th><th class="n">Current Value</th><th class="n">Unrealised P&L</th></tr></thead>
+    <tbody>${C.holdings.map(h=>{const pct=h.unreal!=null&&h.cost>0?` (${(h.unreal/h.cost*100).toFixed(1)}%)`:'';
+      const main=`<tr><td><b>${esc(h.script)}</b></td>
+        <td class="n num"><b>${qtyF.format(h.qty)}</b></td><td class="n num">${money(h.avg)}</td><td class="n num">${money0(h.cost)}</td>
+        <td class="n"><input class="price-in num" data-scr="${esc(h.script)}" type="number" step="any" min="0" value="${h.price!=null?h.price:''}" placeholder="—"></td>
+        <td class="n num">${h.mkt!=null?money0(h.mkt):'—'}</td>
+        <td class="n num ${h.unreal==null?'':cls(h.unreal)}">${h.unreal!=null?signed(h.unreal)+pct:'—'}</td></tr>`;
+      const subs=h.dematRows.map(d=>`<tr><td class="demline" style="padding-left:26px">↳ ${esc(d.demat)}</td>
+        <td class="n num demline">${qtyF.format(d.qty)}</td><td class="n num demline">${money(d.avg)}</td>
+        <td class="n num demline">${money0(d.cost)}</td><td colspan="3"></td></tr>`).join('');
+      return main+subs;}).join('')}</tbody></table>`;
+  host.querySelectorAll('.price-in').forEach(inp=>inp.addEventListener('change',()=>{
+    const sc=inp.dataset.scr,v=inp.value; if(v==='')delete S.prices[sc]; else S.prices[sc]=num(v); save(); renderAll();}));
+}
+
+function renderPnL(C){
+  // Render P&L Summary (moved to top)
+  document.getElementById('pnlSummary').innerHTML=`<table><tbody>
+    <tr><td>Gross Realised Profit / (Loss)</td><td class="n num ${cls(C.grossReal)}">${signed(C.grossReal)}</td></tr>
+    <tr><td>Less: Commission &amp; Selling Expenses</td><td class="n num">− ${money(C.commTotal)}</td></tr>
+    <tr style="border-top:2px solid var(--line)"><td><b>Net Realised Profit / (Loss)</b></td><td class="n num ${cls(C.netReal)}"><b>${signed(C.netReal)}</b></td></tr>
+    <tr><td class="hint-inline">Memo: Unrealised P&amp;L on open holdings (priced)</td><td class="n num ${cls(C.totUnreal)}">${signed(C.totUnreal)}</td></tr>
+    <tr><td class="hint-inline">Memo: Total P&amp;L (realised + unrealised)</td><td class="n num ${cls(C.netReal+C.totUnreal)}">${signed(C.netReal+C.totUnreal)}</td></tr>
+  </tbody></table>`;
+
+  // Render P&L Statement with script filtering
+  const host=document.getElementById('pnlTable');
+  const scriptFilter=document.getElementById('f_pnl_script')?document.getElementById('f_pnl_script').value:'';
+  const searchFilter=document.getElementById('f_pnl_search')?document.getElementById('f_pnl_search').value.toLowerCase():'';
+  
+  if(!C.realized.length){host.innerHTML='<div class="empty">No sales recorded yet.</div>';}
+  else{
+    const R=C.realized.slice().sort((a,b)=>(a.date||'')<(b.date||'')?-1:1)
+      .filter(r=>(scriptFilter===''||r.script===scriptFilter)&&(searchFilter===''||(r.investor+r.demat).toLowerCase().includes(searchFilter)));
+    
+    if(!R.length){host.innerHTML='<div class="empty">No matching sales for selected filters.</div>';}
+    else{
+      let tt=0,tg=0,tc=0,tn=0;
+      const rows=R.map(r=>{tt+=r.total;tg+=r.gross;tc+=r.commission;tn+=r.net;
+        return `<tr><td>${fmtDate(r.date)}</td><td><span class="pill demat">${esc(r.demat)}</span></td><td>${esc(r.script)}</td>
+          <td>${esc(r.investor)}</td><td class="n num">${qtyF.format(r.qty)}</td><td class="n num">${money(r.avgCost)}</td>
+          <td class="n num">${money(r.price)}</td><td class="n num">${money0(r.total)}</td>
+          <td class="n num ${cls(r.gross)}">${signed(r.gross)}</td><td class="n num">${money(r.commission)}</td>
+          <td class="n num ${cls(r.net)}"><b>${signed(r.net)}</b></td></tr>`;}).join('');
+      host.innerHTML=`<table><thead><tr><th>Date</th><th>Demat</th><th>Script</th><th>Proceeds to</th><th class="n">Qty</th>
+        <th class="n">Avg Cost</th><th class="n">Sale Price</th><th class="n">Total Sale</th><th class="n">Gross P&L</th>
+        <th class="n">Commission</th><th class="n">Net P&L</th></tr></thead><tbody>${rows}</tbody>
+        <tfoot><tr><td colspan="7">Filtered Total</td><td class="n num">${money0(tt)}</td><td class="n num ${cls(tg)}">${signed(tg)}</td>
+        <td class="n num">${money(tc)}</td><td class="n num ${cls(tn)}">${signed(tn)}</td></tr></tfoot></table>`;
+    }
+  }
+}
+
+function renderInvestors(C){
+  const keys=Object.keys(C.inv);
+  const host=document.getElementById('invSummary');
+  if(!keys.length){host.innerHTML='<div class="empty">No investor activity yet.</div>';}
+  else host.innerHTML=`<table><thead><tr><th>Investor</th><th class="n">Capital Introduced</th><th class="n">Proceeds Withdrawn</th>
+    <th class="n">Net Cash Deployed</th><th class="n">Realised P&L</th><th class="n">Holdings @ Cost</th>
+    <th class="n">Holdings @ Market</th><th class="n">Unrealised P&L</th></tr></thead><tbody>${
+    keys.map(k=>{const a=C.inv[k]; return `<tr><td><b>${esc(k)}</b></td><td class="n num">${money(a.introduced)}</td>
+      <td class="n num">${money(a.withdrawn)}</td><td class="n num">${money(a.netCash)}</td>
+      <td class="n num ${cls(a.realised)}">${signed(a.realised)}</td><td class="n num">${money(a.holdCost)}</td>
+      <td class="n num">${money(a.holdMkt)}</td><td class="n num ${cls(a.unreal)}">${signed(a.unreal)}</td></tr>`;}).join('')}</tbody>
+    <tfoot><tr><td>Total</td><td class="n num">${money(C.totalBuyCost)}</td><td class="n num">${money(C.netProceeds)}</td>
+      <td class="n num">${money(C.totalBuyCost-C.netProceeds)}</td><td class="n num ${cls(C.netReal)}">${signed(C.netReal)}</td>
+      <td class="n num">${money(C.investCost)}</td><td class="n num">${money(C.curValue)}</td>
+      <td class="n num ${cls(C.totUnreal)}">${signed(C.totUnreal)}</td></tr></tfoot></table>`;
+  const sel=document.getElementById('ledgerInv'); const cur=sel.value&&keys.includes(sel.value)?sel.value:(keys[0]||'');
+  sel.innerHTML=keys.map(k=>`<option${k===cur?' selected':''}>${esc(k)}</option>`).join('')||'<option>—</option>';
+  renderLedger(C,cur);
+}
+function renderLedger(C,inv){
+  const host=document.getElementById('invLedger');
+  const arr=(C.ledger[inv]||[]).slice().sort((a,b)=>(a.date||'')<(b.date||'')?-1:1);
+  if(!arr.length){host.innerHTML='<div class="empty">No entries for this investor.</div>';return;}
+  let run=0;
+  host.innerHTML=`<table><thead><tr><th>Date</th><th>Type</th><th>Script</th><th>Demat</th><th class="n">Qty</th>
+    <th class="n">Rate</th><th class="n">Amount</th><th class="n">Running Balance</th></tr></thead><tbody>${
+    arr.map(e=>{run+=e.amount; const pill=e.type==='Buy'?'<span class="pill buy">Buy +</span>':'<span class="pill sale">Sale −</span>';
+      return `<tr><td>${fmtDate(e.date)}</td><td>${pill}</td><td>${esc(e.script)}</td><td>${esc(e.demat)}</td>
+      <td class="n num">${qtyF.format(e.qty)}</td><td class="n num">${money(e.rate)}</td>
+      <td class="n num ${e.amount>=0?'':'down'}">${(e.amount>=0?'+':'−')+'₹'+inr2.format(Math.abs(e.amount))}</td>
+      <td class="n num"><b>${money(run)}</b></td></tr>`;}).join('')}</tbody>
+    <tfoot><tr><td colspan="7">Net Cash Deployed (current balance)</td><td class="n num"><b>${money(run)}</b></td></tr></tfoot></table>`;
+}
+
+function renderBS(C){
+  const _t=new Date(); const _pad=n=>String(n).padStart(2,'0');
+  document.getElementById('bsAsOf').textContent='as on '+_pad(_t.getDate())+'/'+_pad(_t.getMonth()+1)+'/'+_t.getFullYear();
+  const keys=Object.keys(C.inv);
+  const cashRows=keys.map(k=>`<tr><td style="padding-left:24px">${esc(k)}</td><td class="n num">${money(C.inv[k].netCash)}</td></tr>`).join('');
+  const pnlRows=keys.map(k=>`<tr><td style="padding-left:24px">${esc(k)}</td><td class="n num ${cls(C.inv[k].realised)}">${money(C.inv[k].realised)}</td></tr>`).join('');
+  const cashSub=C.totalBuyCost-C.netProceeds, pnlSub=C.netReal;
+  const none='<tr><td style="padding-left:24px" class="hint-inline">None</td><td class="n">₹0.00</td></tr>';
+  document.getElementById('bsLiab').innerHTML=`<table><tbody>
+    <tr><td class="subhead" colspan="2">A. Net Cash Deployed by Investors</td></tr>
+    ${cashRows||none}
+    <tr><td><b>Sub-total — Net Cash Deployed</b></td><td class="n num"><b>${money(cashSub)}</b></td></tr>
+    <tr><td class="subhead" colspan="2">B. Investor-wise Realised P&amp;L</td></tr>
+    ${pnlRows||none}
+    <tr><td><b>Sub-total — Realised P&amp;L</b></td><td class="n num ${cls(pnlSub)}"><b>${money(pnlSub)}</b></td></tr>
+    </tbody><tfoot><tr><td>Total Liabilities &amp; Capital (A + B)</td><td class="n num">${money(C.netCapitalTot)}</td></tr></tfoot></table>`;
+  const hRows=C.holdings.map(h=>`<tr><td style="padding-left:24px">${esc(h.script)}
+      <span class="hint-inline num">(${qtyF.format(h.qty)} @ ${money(h.avg)})</span></td><td class="n num">${money(h.cost)}</td></tr>`).join('');
+  document.getElementById('bsAsset').innerHTML=`<table><tbody>
+    <tr><td class="subhead" colspan="2">Investments — Holdings (at cost, script-wise)</td></tr>
+    ${hRows||'<tr><td style="padding-left:24px" class="hint-inline">None</td><td class="n">₹0.00</td></tr>'}
+    </tbody><tfoot><tr><td>Total Assets</td><td class="n num">${money(C.investCost)}</td></tr></tfoot></table>`;
+  const diff=Math.round((C.investCost-C.netCapitalTot)*100)/100;
+  const bal=document.getElementById('bsBalanced'); bal.className='balanced '+(Math.abs(diff)<0.01?'ok':'no');
+  bal.innerHTML=Math.abs(diff)<0.01?`✓ Balanced — Assets ${money(C.investCost)} = Liabilities &amp; Capital ${money(C.netCapitalTot)}`:`⚠ Difference of ${money(diff)} — check entries`;
+  document.getElementById('bsMemo').innerHTML=`<table><tbody>
+    <tr><td class="subhead" colspan="2">Memo — Mark-to-Market (not booked above)</td></tr>
+    <tr><td style="padding-left:24px">Current market value of holdings (priced)</td><td class="n num">${money(C.curValue)}</td></tr>
+    <tr><td style="padding-left:24px">Unrealised gain / (loss)</td><td class="n num ${cls(C.totUnreal)}">${signed(C.totUnreal)}</td></tr>
+    <tr><td style="padding-left:24px">Net realised P&amp;L returned to investors (cumulative)</td><td class="n num ${cls(C.netReal)}">${signed(C.netReal)}</td></tr>
+  </tbody></table>`;
+}
+
+function renderSales(C){
+  const host=document.getElementById('salesTable');
+  if(!C.realized.length){host.innerHTML='<div class="empty">No sales yet. Use the Sell button on a buy entry.</div>';return;}
+  
+  // Apply filters
+  const scriptFilter=document.getElementById('f_sales_script')?document.getElementById('f_sales_script').value:'';
+  const dematFilter=document.getElementById('f_sales_demat')?document.getElementById('f_sales_demat').value:'';
+  const searchFilter=document.getElementById('f_sales_search')?document.getElementById('f_sales_search').value.toLowerCase():'';
+  
+  const R=C.realized.slice().sort((a,b)=>(a.date||'')<(b.date||'')?1:-1)
+    .filter(r=>(scriptFilter===''||r.script===scriptFilter)&&(dematFilter===''||r.demat===dematFilter)&&(searchFilter===''||r.investor.toLowerCase().includes(searchFilter)));
+  
+  if(!R.length){host.innerHTML='<div class="empty">No matching sales for selected filters.</div>';return;}
+  
+  let tt=0,tg=0,tc=0,tn=0;
+  host.innerHTML=`<table><thead><tr><th>Date</th><th>Demat</th><th>Script</th><th>Proceeds to</th><th class="n">Qty</th>
+    <th class="n">Sale Price</th><th class="n">Total Sale</th><th class="n">Gross P&L</th><th class="n">Commission</th>
+    <th class="n">Net P&L</th><th>Actions</th></tr></thead>
+    <tbody>${R.map(r=>{tt+=r.total;tg+=r.gross;tc+=r.commission;tn+=r.net;
+      return `<tr><td>${fmtDate(r.date)}</td><td><span class="pill demat">${esc(r.demat)}</span></td><td>${esc(r.script)}</td>
+      <td>${esc(r.investor)}</td><td class="n num">${qtyF.format(r.qty)}</td><td class="n num">${money(r.price)}</td>
+      <td class="n num">${money0(r.total)}</td><td class="n num ${cls(r.gross)}">${signed(r.gross)}</td>
+      <td class="n num">− ${money(r.commission)}</td><td class="n num ${cls(r.net)}"><b>${signed(r.net)}</b></td>
+      <td><div class="act"><button class="btn-sm" data-editsale="${r.id}">Edit</button>
+        <button class="btn-sm del" data-delsale="${r.id}">Del</button></div></td></tr>`;}).join('')}</tbody>
+    <tfoot><tr><td colspan="6">Filtered Total</td><td class="n num">${money0(tt)}</td><td class="n num ${cls(tg)}">${signed(tg)}</td>
+      <td class="n num">− ${money(tc)}</td><td class="n num ${cls(tn)}">${signed(tn)}</td><td></td></tr></tfoot></table>`;
+  host.querySelectorAll('[data-editsale]').forEach(b=>b.onclick=()=>openEditSaleModal(b.dataset.editsale));
+  host.querySelectorAll('[data-delsale]').forEach(b=>b.onclick=()=>{
+    if(confirm('Delete this sale? The shares return to the buy lot.')){S.sells=S.sells.filter(x=>x.id!==b.dataset.delsale);save();renderAll();toast('Sale deleted');}});
+}
+
+function chipList(host,arr,attr,empty){
+  host.innerHTML=arr.length?arr.map(x=>`<span class="chip">${esc(x)}<button data-${attr}="${esc(x)}">×</button></span>`).join(''):`<span class="hint-inline">${empty}</span>`;
+}
+function renderMasters(){
+  const dl=document.getElementById('m_demat_list'); chipList(dl,S.demats,'rmd','No demat accounts yet.');
+  const il=document.getElementById('m_inv_list'); chipList(il,S.investors,'rmi','No investors yet.');
+  const sl=document.getElementById('m_scr_list'); chipList(sl,S.scripts,'rms','No scripts yet.');
+  dl.querySelectorAll('[data-rmd]').forEach(b=>b.onclick=()=>{S.demats=S.demats.filter(x=>x!==b.dataset.rmd);save();renderAll();});
+  il.querySelectorAll('[data-rmi]').forEach(b=>b.onclick=()=>{S.investors=S.investors.filter(x=>x!==b.dataset.rmi);save();renderAll();});
+  sl.querySelectorAll('[data-rms]').forEach(b=>b.onclick=()=>{const sc=b.dataset.rms;
+    if(S.buys.some(x=>x.script===sc)){toast('Cannot remove — script is used in buy entries');return;}
+    S.scripts=S.scripts.filter(x=>x!==sc);save();renderAll();});
+}
+
+function refreshSelectors(){
+  optionList(document.getElementById('b_demat'),S.demats,'Select demat');
+  optionList(document.getElementById('b_investor'),S.investors,'Select investor');
+  optionList(document.getElementById('b_script'),S.scripts,S.scripts.length?'Select script':'Add scripts in Masters');
+  const fd=document.getElementById('f_demat'); const cur=fd.value;
+  fd.innerHTML='<option value="">All demat accounts</option>'+S.demats.map(d=>`<option${cur===d?' selected':''}>${esc(d)}</option>`).join('');
+  
+  // P&L filter dropdowns
+  const fpnl=document.getElementById('f_pnl_script'); const curpnl=fpnl?fpnl.value:'';
+  if(fpnl)fpnl.innerHTML='<option value="">All scripts</option>'+S.scripts.map(s=>`<option${curpnl===s?' selected':''}>${esc(s)}</option>`).join('');
+  
+  // Sales filter dropdowns
+  const fsscr=document.getElementById('f_sales_script'); const curscr=fsscr?fsscr.value:'';
+  if(fsscr)fsscr.innerHTML='<option value="">All scripts</option>'+S.scripts.map(s=>`<option${curscr===s?' selected':''}>${esc(s)}</option>`).join('');
+  
+  const fsdem=document.getElementById('f_sales_demat'); const curdem=fsdem?fsdem.value:'';
+  if(fsdem)fsdem.innerHTML='<option value="">All demat accounts</option>'+S.demats.map(d=>`<option${curdem===d?' selected':''}>${esc(d)}</option>`).join('');
+}
+
+let LAST=null;
+function renderAll(){const C=compute(); LAST=C; refreshSelectors();
+  renderSummary(C); renderDash(C); renderBuyList(C); renderHoldings(C); renderPnL(C); renderInvestors(C); renderBS(C); renderSales(C); renderMasters();}
+
+/* ---------------- Modals ---------------- */
+const overlay=document.getElementById('overlay');
+function openModal(title,html,onSave,saveLabel){
+  document.getElementById('modalTitle').textContent=title; document.getElementById('modalBody').innerHTML=html;
+  document.getElementById('modalSave').textContent=saveLabel||'Save'; document.getElementById('modalSave').onclick=onSave;
+  overlay.classList.add('show');}
+function closeModal(){overlay.classList.remove('show');}
+document.getElementById('modalX').onclick=closeModal;
+document.getElementById('modalCancel').onclick=closeModal;
+overlay.addEventListener('click',e=>{if(e.target===overlay)closeModal();});
+const mval=id=>document.getElementById(id).value;
+
+function openSellModal(buyId){
+  const lot=(LAST||compute()).lots.find(l=>l.id===buyId); if(!lot||lot.remaining<1e-9)return;
+  openModal('Sell — '+lot.script,`
+    <div class="lotcard">
+      <div class="row"><span>Demat</span><b>${esc(lot.demat)}</b></div>
+      <div class="row"><span>Script</span><b>${esc(lot.script)}</b></div>
+      <div class="row"><span>Buy avg cost</span><b class="num">${money(lot.avg)}</b></div>
+      <div class="row"><span>Available to sell</span><b class="num">${qtyF.format(lot.remaining)}</b></div>
+    </div>
+    <div class="grid cols-3">
+      <label class="f">Date<input type="date" id="sm_date" lang="en-GB" value="${new Date().toISOString().slice(0,10)}"></label>
+      <label class="f">Qty to Sell<input type="number" id="sm_qty" step="any" min="0" max="${lot.remaining}" value="${lot.remaining}"></label>
+      <label class="f">Sale Price (₹/share)<input type="number" id="sm_price" step="any" min="0" placeholder="0.00"></label>
+      <label class="f">Total Sale Value (₹)<input id="sm_total" readonly class="num"></label>
+      <label class="f">Commission (₹)<input type="number" id="sm_comm" step="any" min="0" value="0"></label>
+      <label class="f">Proceeds to Investor<select id="sm_inv"></select></label>
+    </div>
+    <div class="calcline" id="sm_calc">Enter sale price to preview P&amp;L.</div>
+    <div class="warn" id="sm_warn" style="margin-top:8px"></div>`,()=>{
+      const q=num(mval('sm_qty')),p=num(mval('sm_price')),c=num(mval('sm_comm')),d=mval('sm_date'),iv=mval('sm_inv');
+      if(!d||q<=0||p<=0){toast('Enter date, qty and sale price');return;}
+      if(!iv){toast('Select which investor receives the proceeds');return;}
+      if(q>lot.remaining+1e-9){toast('Qty exceeds available ('+qtyF.format(lot.remaining)+')');return;}
+      S.sells.push({id:uid(),buyId:lot.id,date:d,qty:q,price:p,commission:c,investor:iv});
+      save(); closeModal(); renderAll(); toast('Sale booked — '+(q>=lot.remaining?'lot fully sold':'partial sale recorded'));
+    },'Confirm Sale');
+  optionList(document.getElementById('sm_inv'),S.investors,'Select investor',lot.investor);
+  const upd=()=>{const q=num(mval('sm_qty')),p=num(mval('sm_price')),c=num(mval('sm_comm'));
+    document.getElementById('sm_total').value=(q>0&&p>0)?inr2.format(q*p):'';
+    const g=(p-lot.avg)*q, net=g-c;
+    document.getElementById('sm_calc').innerHTML=(p>0&&q>0)
+      ? `Total sale <b>${money(q*p)}</b> &nbsp;·&nbsp; Gross P&amp;L <span class="${cls(g)}">${signed(g)}</span> &nbsp;−&nbsp; commission ${money(c)} &nbsp;=&nbsp; Net <span class="${cls(net)}">${signed(net)}</span>`
+      : 'Enter sale price to preview P&amp;L.';
+    document.getElementById('sm_warn').textContent=q>lot.remaining+1e-9?'Qty exceeds available quantity.':'';};
+  ['sm_qty','sm_price','sm_comm'].forEach(id=>document.getElementById(id).addEventListener('input',upd)); upd();
+}
+
+function openEditBuyModal(buyId){
+  const b=S.buys.find(x=>x.id===buyId); if(!b)return;
+  const sold=(LAST||compute()).lots.find(l=>l.id===buyId).sold;
+  openModal('Edit Purchase — '+b.script,`
+    <div class="grid cols-3">
+      <label class="f">Date<input type="date" id="eb_date" lang="en-GB" value="${esc(b.date||'')}"></label>
+      <label class="f">Demat<select id="eb_demat"></select></label>
+      <label class="f">Investor<select id="eb_inv"></select></label>
+      <label class="f">Script<select id="eb_script"></select></label>
+      <label class="f">Quantity<input type="number" id="eb_qty" step="any" min="0" value="${b.qty}"></label>
+      <label class="f">Buy Avg (₹)<input type="number" id="eb_avg" step="any" min="0" value="${b.avg}"></label>
+    </div>
+    ${sold>0?`<div class="warn" style="margin-top:10px">${qtyF.format(sold)} already sold from this lot — quantity cannot be set below that.</div>`:''}`,
+    ()=>{const qty=num(mval('eb_qty'));
+      if(!mval('eb_date')||!mval('eb_demat')||!mval('eb_script')||qty<=0||num(mval('eb_avg'))<=0){toast('Fill all fields');return;}
+      if(qty<sold-1e-9){toast('Qty cannot be below already-sold ('+qtyF.format(sold)+')');return;}
+      Object.assign(b,{date:mval('eb_date'),demat:mval('eb_demat'),investor:mval('eb_inv'),script:mval('eb_script'),qty,avg:num(mval('eb_avg'))});
+      save(); closeModal(); renderAll(); toast('Purchase updated');
+    },'Save Changes');
+  optionList(document.getElementById('eb_demat'),S.demats,'Select demat',b.demat);
+  optionList(document.getElementById('eb_inv'),S.investors,'Select investor',b.investor);
+  optionList(document.getElementById('eb_script'),S.scripts,'Select script',b.script);
+}
+
+function openEditSaleModal(saleId){
+  const s=S.sells.find(x=>x.id===saleId); if(!s)return;
+  const lot=(LAST||compute()).lots.find(l=>l.id===s.buyId);
+  const maxQ=(lot?lot.remaining:0)+num(s.qty);
+  openModal('Edit Sale — '+(lot?lot.script:''),`
+    <div class="lotcard"><div class="row"><span>Lot buy cost</span><b class="num">${money(lot?lot.avg:0)}</b></div>
+      <div class="row"><span>Max sellable now</span><b class="num">${qtyF.format(maxQ)}</b></div></div>
+    <div class="grid cols-3">
+      <label class="f">Date<input type="date" id="es_date" lang="en-GB" value="${esc(s.date||'')}"></label>
+      <label class="f">Qty<input type="number" id="es_qty" step="any" min="0" max="${maxQ}" value="${s.qty}"></label>
+      <label class="f">Sale Price (₹)<input type="number" id="es_price" step="any" min="0" value="${s.price}"></label>
+      <label class="f">Total Sale (₹)<input id="es_total" readonly class="num"></label>
+      <label class="f">Commission (₹)<input type="number" id="es_comm" step="any" min="0" value="${s.commission||0}"></label>
+      <label class="f">Proceeds to Investor<select id="es_inv"></select></label>
+    </div>`,()=>{const q=num(mval('es_qty'));
+      if(!mval('es_date')||q<=0||num(mval('es_price'))<=0){toast('Fill date, qty, price');return;}
+      if(!mval('es_inv')){toast('Select investor');return;}
+      if(q>maxQ+1e-9){toast('Qty exceeds available ('+qtyF.format(maxQ)+')');return;}
+      Object.assign(s,{date:mval('es_date'),qty:q,price:num(mval('es_price')),commission:num(mval('es_comm')),investor:mval('es_inv')});
+      save(); closeModal(); renderAll(); toast('Sale updated');
+    },'Save Changes');
+  optionList(document.getElementById('es_inv'),S.investors,'Select investor',s.investor||(lot?lot.investor:''));
+  const updt=()=>{const q=num(mval('es_qty')),p=num(mval('es_price')); document.getElementById('es_total').value=(q>0&&p>0)?inr2.format(q*p):'';};
+  ['es_qty','es_price'].forEach(id=>document.getElementById(id).addEventListener('input',updt)); updt();
+}
+
+function delBuy(buyId){
+  const linked=S.sells.filter(s=>s.buyId===buyId).length;
+  const msg=linked?`This lot has ${linked} linked sale(s). Deleting the buy will also delete those sales. Continue?`:'Delete this purchase entry?';
+  if(confirm(msg)){S.buys=S.buys.filter(x=>x.id!==buyId); S.sells=S.sells.filter(s=>s.buyId!==buyId); save(); renderAll(); toast('Purchase deleted');}
+}
+
+/* ---------------- Events ---------------- */
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]'); if(!b)return;
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='p-'+b.dataset.tab));});
+
+['b_qty','b_avg'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{
+  const t=num(mval('b_qty'))*num(mval('b_avg')); document.getElementById('b_total').value=t?inr2.format(t):'';}));
+document.getElementById('b_save').onclick=()=>{
+  const date=mval('b_date'),demat=mval('b_demat'),investor=mval('b_investor'),script=mval('b_script'),
+    qty=num(mval('b_qty')),avg=num(mval('b_avg'));
+  if(!date||!demat||!script||qty<=0||avg<=0){toast('Fill date, demat, script, qty and price');return;}
+  if(!investor){toast('Select the investor funding this buy');return;}
+  S.buys.push({id:uid(),date,demat,investor,script,qty,avg}); save(); renderAll();
+  ['b_qty','b_avg','b_total'].forEach(i=>document.getElementById(i).value=''); document.getElementById('b_script').value='';
+  toast('Purchase added');};
+
+['f_demat','f_status'].forEach(id=>document.getElementById(id).addEventListener('change',()=>renderBuyList(LAST||compute())));
+document.getElementById('f_search').addEventListener('input',()=>renderBuyList(LAST||compute()));
+
+// P&L filters
+if(document.getElementById('f_pnl_script'))document.getElementById('f_pnl_script').addEventListener('change',()=>renderPnL(LAST||compute()));
+if(document.getElementById('f_pnl_search'))document.getElementById('f_pnl_search').addEventListener('input',()=>renderPnL(LAST||compute()));
+
+// Sales filters
+if(document.getElementById('f_sales_script'))document.getElementById('f_sales_script').addEventListener('change',()=>renderSales(LAST||compute()));
+if(document.getElementById('f_sales_demat'))document.getElementById('f_sales_demat').addEventListener('change',()=>renderSales(LAST||compute()));
+if(document.getElementById('f_sales_search'))document.getElementById('f_sales_search').addEventListener('input',()=>renderSales(LAST||compute()));
+
+document.getElementById('ledgerInv').addEventListener('change',e=>renderLedger(LAST||compute(),e.target.value));
+
+function addMaster(inputId,arrKey){const v=mval(inputId).trim(); if(!v)return;
+  const val=(arrKey==='scripts')?v.toUpperCase():v;
+  if(!S[arrKey].includes(val))S[arrKey].push(val); document.getElementById(inputId).value=''; save(); renderAll();}
+document.getElementById('m_demat_add').onclick=()=>addMaster('m_demat','demats');
+document.getElementById('m_inv_add').onclick=()=>addMaster('m_inv','investors');
+document.getElementById('m_scr_add').onclick=()=>addMaster('m_scr','scripts');
+document.getElementById('m_demat').addEventListener('keydown',e=>{if(e.key==='Enter')addMaster('m_demat','demats');});
+document.getElementById('m_inv').addEventListener('keydown',e=>{if(e.key==='Enter')addMaster('m_inv','investors');});
+document.getElementById('m_scr').addEventListener('keydown',e=>{if(e.key==='Enter')addMaster('m_scr','scripts');});
+
+document.getElementById('pnlCsv').onclick=()=>{const C=compute(); if(!C.realized.length){toast('No sales to export');return;}
+  const head=['Date','Demat','Script','Proceeds To','Qty','Avg Cost','Sale Price','Total Sale','Gross P&L','Commission','Net P&L'];
+  const rows=C.realized.map(r=>[fmtDate(r.date),r.demat,r.script,r.investor,r.qty,r.avgCost.toFixed(2),r.price.toFixed(2),
+    r.total.toFixed(2),r.gross.toFixed(2),r.commission.toFixed(2),r.net.toFixed(2)]);
+  dl([head,...rows].map(a=>a.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n'),'realised_pnl.csv','text/csv');};
+
+function dl(content,name,type){const b=new Blob([content],{type}),u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download=name;a.click();URL.revokeObjectURL(u);}
+document.getElementById('d_export').onclick=()=>dl(JSON.stringify(S,null,2),'portfolio_backup.json','application/json');
+document.getElementById('d_import').onchange=e=>{const f=e.target.files[0]; if(!f)return; const r=new FileReader();
+  r.onload=()=>{try{S=Object.assign({buys:[],sells:[],demats:[],investors:[],scripts:[],prices:{}},JSON.parse(r.result));
+    if(!S.scripts)S.scripts=[]; normalizeLegacySells();save();renderAll();toast('Backup restored');}catch(err){toast('Invalid backup file');}}; r.readAsText(f);};
+document.getElementById('d_clear').onclick=()=>{if(confirm('Erase ALL data permanently?')){
+  S={buys:[],sells:[],demats:[],investors:[],scripts:[],prices:{}};save();renderAll();toast('All data erased');}};
+document.getElementById('d_seed').onclick=()=>{
+  if(S.buys.length&&!confirm('Load sample data on top of existing entries?'))return;
+  S.demats=Array.from(new Set([...S.demats,'Zerodha - Manoj','Groww - Family']));
+  S.investors=Array.from(new Set([...S.investors,'Manoj Koshiya','Jaideep Singh']));
+  S.scripts=Array.from(new Set([...S.scripts,'RELIANCE','TATAMOTORS','HDFCBANK']));
+  const b1=uid(),b2=uid(),b3=uid(),b4=uid();
+  S.buys.push(
+    {id:b1,date:'2025-04-10',demat:'Zerodha - Manoj',investor:'Manoj Koshiya',script:'RELIANCE',qty:100,avg:2850},
+    {id:b2,date:'2025-05-06',demat:'Groww - Family',investor:'Manoj Koshiya',script:'RELIANCE',qty:50,avg:2950},
+    {id:b3,date:'2025-04-22',demat:'Groww - Family',investor:'Jaideep Singh',script:'TATAMOTORS',qty:200,avg:920},
+    {id:b4,date:'2025-06-01',demat:'Groww - Family',investor:'Manoj Koshiya',script:'HDFCBANK',qty:80,avg:1520});
+  S.sells.push(
+    {id:uid(),buyId:b1,date:'2025-07-15',qty:60,price:3120,commission:1500,investor:'Manoj Koshiya'},
+    {id:uid(),buyId:b3,date:'2025-08-02',qty:200,price:1010,commission:2000,investor:'Jaideep Singh'});
+  S.prices['RELIANCE']=3050; S.prices['HDFCBANK']=1610;
+  save(); renderAll(); toast('Sample data loaded');};
+
+let tT; function toast(m){const el=document.getElementById('toast');el.textContent=m;el.classList.add('show');
+  clearTimeout(tT);tT=setTimeout(()=>el.classList.remove('show'),2200);}
+document.getElementById('b_date').value=new Date().toISOString().slice(0,10);
+load();
+</script>
